@@ -1,0 +1,52 @@
+name: Test
+
+# Installs every cask on a real Mac, launches the app and uninstalls it.
+on:
+  push:
+    branches: [main]
+    paths: ["Casks/**", "scripts/test-cask.sh", ".github/workflows/test.yml"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac to test on
+        type: choice
+        # Intel first: GitHub often has no Apple silicon Mac available for this repository.
+        options: [macos-15-intel, macos-15, macos-26]
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    name: List casks
+    runs-on: ubuntu-latest
+    outputs:
+      casks: ${{ steps.list.outputs.casks }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: list
+        run: echo "casks=$(basename -s .rb Casks/*.rb | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  install:
+    name: ${{ matrix.cask }}
+    needs: list
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        cask: ${{ fromJSON(needs.list.outputs.casks) }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tap this checkout
+        run: |
+          set -euo pipefail
+          brew update --quiet
+          git checkout -q -B main
+          brew tap alexroussel/tap "$PWD"
+          brew trust alexroussel/tap
+      - name: Install, launch and uninstall
+        run: bash scripts/test-cask.sh "${{ matrix.cask }}"

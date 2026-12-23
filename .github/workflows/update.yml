@@ -1,0 +1,41 @@
+name: Update
+
+# Looks for new releases of the apps and points their casks at them. Pushes made with the
+# workflow's own token start no other workflow, so it starts the test itself.
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: update
+
+jobs:
+  update:
+    name: Update casks
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Look for new releases
+        id: look
+        continue-on-error: true # commit the casks that could be updated, then fail below
+        run: bash scripts/update-casks.sh
+      - name: Commit and test
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- Casks; then echo "Nothing new."; exit 0; fi
+          names="$(git diff --name-only -- Casks | xargs -n1 basename -s .rb | paste -sd, - | sed 's/,/, /g')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update $names" -- Casks
+          git push
+          gh workflow run test.yml
+      - name: Report casks that could not be updated
+        if: steps.look.outcome == 'failure'
+        run: exit 1
