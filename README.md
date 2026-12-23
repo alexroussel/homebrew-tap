@@ -21,6 +21,9 @@ first launch. Open the app once, then click _Open Anyway_ in _System Settings â†
 
 The apps update themselves, so `brew upgrade` skips them; `brew upgrade --greedy` includes them.
 
+If you installed Arbor or Momentum from its own repository before, run the two commands above, then
+`brew untap alexroussel/arbor` or `brew untap alexroussel/momentum`. The app and its data stay in place.
+
 ## Remove
 
 ```sh
